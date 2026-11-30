@@ -108,6 +108,20 @@ function error_text(array $errors, string $name): void
     <section class="card profile">
       <h2><?= h($user['name']) ?></h2>
       <p><?= h($user['email']) ?></p>
+      <p class="muted">Дата регистрации · <?= h(substr($user['created_at'], 0, 10)) ?></p>
+      <h3>О себе</h3>
+      <?php if ($user['bio'] !== ''): ?>
+        <p class="preserve-lines"><?= h($user['bio']) ?></p>
+      <?php else: ?>
+        <p class="muted">Пока не заполнено.</p>
+      <?php endif; ?>
+      <h3>Навыки</h3>
+      <?php if ($user['skills'] !== ''): ?>
+        <p class="preserve-lines"><?= h($user['skills']) ?></p>
+      <?php else: ?>
+        <p class="muted">Пока не заполнено.</p>
+      <?php endif; ?>
+      <a class="button secondary" href="<?= h(url('profile')) ?>">Редактировать профиль</a>
     </section>
     <div class="section-title">
       <h2>Мои предложения</h2>
@@ -154,6 +168,28 @@ function error_text(array $errors, string $name): void
           </article>
         <?php endfor; ?>
       </section>
+    </div>
+
+  <?php elseif ($page === 'profile'): ?>
+    <div class="narrow">
+      <a href="<?= h(url('account')) ?>">← Личный кабинет</a>
+      <h1><?= h($title) ?></h1>
+      <form class="card fields" method="post" action="<?= h(url('profile')) ?>">
+        <?= csrf_field() ?>
+        <label>Имя
+          <input name="name" value="<?= h($form['name']) ?>" maxlength="80" required>
+          <?php error_text($errors, 'name'); ?>
+        </label>
+        <label>О себе
+          <textarea name="bio" rows="4" maxlength="500"><?= h($form['bio']) ?></textarea>
+          <?php error_text($errors, 'bio'); ?>
+        </label>
+        <label>Навыки
+          <textarea name="skills" rows="2" maxlength="250"><?= h($form['skills']) ?></textarea>
+          <?php error_text($errors, 'skills'); ?>
+        </label>
+        <button type="submit">Сохранить профиль</button>
+      </form>
     </div>
 
   <?php elseif ($page === 'edit'): ?>

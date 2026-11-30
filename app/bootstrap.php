@@ -39,12 +39,21 @@ if ($db instanceof Pdo\Sqlite) {
 } else {
     $db->sqliteCreateFunction('lower_ru', 'lower_text', 1);
 }
-if ((int) $db->query('PRAGMA user_version')->fetchColumn() === 0) {
-    $db->beginTransaction();
-    $db->exec(file_get_contents(__DIR__ . '/schema.sql'));
-    $db->exec('PRAGMA user_version = 1');
-    $db->commit();
+$version = (int) $db->query('PRAGMA user_version')->fetchColumn();
+if ($version < 2) {
+    $db->exec('BEGIN IMMEDIATE');
+    $version = (int) $db->query('PRAGMA user_version')->fetchColumn();
+    if ($version === 0) {
+        $db->exec(file_get_contents(__DIR__ . '/schema.sql'));
+    }
+    if ($version < 2) {
+        $db->exec("ALTER TABLE users ADD COLUMN bio TEXT NOT NULL DEFAULT ''");
+        $db->exec("ALTER TABLE users ADD COLUMN skills TEXT NOT NULL DEFAULT ''");
+        $db->exec('PRAGMA user_version = 2');
+    }
+    $db->exec('COMMIT');
 }
+
 function query(string $sql, array $parameters = []): PDOStatement
 {
     global $db;
@@ -140,7 +149,7 @@ if (!isset($_SESSION['csrf'])) {
 }
 $currentUser = null;
 if (isset($_SESSION['user_id'])) {
-    $row = query('SELECT id, name, email, created_at FROM users WHERE id = ?', [$_SESSION['user_id']])->fetch();
+    $row = query('SELECT id, name, email, created_at, bio, skills FROM users WHERE id = ?', [$_SESSION['user_id']])->fetch();
     if ($row) {
         $currentUser = $row;
     }
