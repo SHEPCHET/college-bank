@@ -1,0 +1,6 @@
+/storage/
+/php/
+.env
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
