@@ -89,7 +89,7 @@ if ($page === 'register') {
     $user = require_user($currentUser);
     $ownOffers = query(
         'SELECT o.*, c.name AS category FROM offers o JOIN categories c ON c.id = o.category_id
-         WHERE o.user_id = ? ORDER BY o.id DESC', [$user['id']]
+         WHERE o.user_id = ? AND o.deleted_at IS NULL ORDER BY o.id DESC', [$user['id']]
     )->fetchAll();
     $outgoing = query(
         'SELECT r.*, o.title FROM requests r JOIN offers o ON o.id = r.offer_id
@@ -134,8 +134,11 @@ if ($page === 'register') {
     $user = require_user($currentUser);
     if ($id > 0) {
         $foundOffer = offer($id);
-        if ($foundOffer === null or (int) $foundOffer['user_id'] !== (int) $user['id']) {
+        if ($foundOffer === null) {
             show_error(404, 'Предложение не найдено.');
+        }
+        if ((int) $foundOffer['user_id'] !== (int) $user['id']) {
+            show_error(403, 'Редактировать предложение может только автор.');
         }
     }
     $categories = query('SELECT id, name FROM categories ORDER BY name')->fetchAll();
@@ -173,9 +176,13 @@ if ($page === 'register') {
                 $id = (int) $db->lastInsertId();
                 flash('Предложение опубликовано.');
             } else {
-                query('UPDATE offers SET category_id = ?, title = ?, description = ?, status = ?
-                       WHERE id = ? AND user_id = ?',
+                $change = query('UPDATE offers SET category_id = ?, title = ?, description = ?, status = ?,
+                    updated_at = CURRENT_TIMESTAMP
+                 WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
                     [$form['category_id'], $form['title'], $form['description'], $form['status'], $id, $user['id']]);
+                if ($change->rowCount() === 0) {
+                    show_error(404, 'Предложение не найдено.');
+                }
                 flash('Предложение обновлено.');
             }
             redirect('offer', ['id' => $id]);
@@ -184,6 +191,29 @@ if ($page === 'register') {
     $title = 'Новое предложение';
     if ($foundOffer !== null) {
         $title = 'Редактирование предложения';
+    }
+} else if ($page === 'delete') {
+    $user = require_user($currentUser);
+    $foundOffer = offer($id);
+    if ($foundOffer === null) {
+        show_error(404, 'Предложение не найдено.');
+    }
+    if ((int) $foundOffer['user_id'] !== (int) $user['id']) {
+        show_error(403, 'Удалить предложение может только автор.');
+    }
+
+    $title = 'Удаление предложения';
+    if ($isPost) {
+        $change = query(
+            'UPDATE offers SET deleted_at = CURRENT_TIMESTAMP
+             WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
+            [$id, $user['id']]
+        );
+        if ($change->rowCount() === 0) {
+            show_error(404, 'Предложение не найдено.');
+        }
+        flash('Предложение удалено.');
+        redirect('account');
     }
 } else if ($page === 'offer') {
     $foundOffer = offer($id);
@@ -207,7 +237,8 @@ if ($page === 'register') {
         } else {
             $created = query(
                 "INSERT INTO requests (offer_id, user_id, message)
-                 SELECT id, ?, ? FROM offers WHERE id = ? AND status = 'active' AND user_id <> ?
+                 SELECT id, ?, ? FROM offers
+                 WHERE id = ? AND status = 'active' AND user_id <> ? AND deleted_at IS NULL
                  ON CONFLICT(offer_id, user_id) DO NOTHING",
                 [$user['id'], $form['message'], $id, $user['id']]
             );
@@ -246,7 +277,7 @@ if ($page === 'register') {
     $categories = query('SELECT id, name FROM categories ORDER BY name')->fetchAll();
     $category = (int) field($_GET, 'category');
     $keyword = mb_substr(field($_GET, 'q'), 0, 100);
-    $conditions = ["o.status = 'active'"];
+    $conditions = ["o.status = 'active'", 'o.deleted_at IS NULL'];
     $values = [];
     if ($category > 0) {
         $conditions[] = 'o.category_id = ?';
