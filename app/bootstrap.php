@@ -40,7 +40,7 @@ if ($db instanceof Pdo\Sqlite) {
     $db->sqliteCreateFunction('lower_ru', 'lower_text', 1);
 }
 $version = (int) $db->query('PRAGMA user_version')->fetchColumn();
-if ($version < 2) {
+if ($version < 3) {
     $db->exec('BEGIN IMMEDIATE');
     $version = (int) $db->query('PRAGMA user_version')->fetchColumn();
     if ($version === 0) {
@@ -49,8 +49,12 @@ if ($version < 2) {
     if ($version < 2) {
         $db->exec("ALTER TABLE users ADD COLUMN bio TEXT NOT NULL DEFAULT ''");
         $db->exec("ALTER TABLE users ADD COLUMN skills TEXT NOT NULL DEFAULT ''");
-        $db->exec('PRAGMA user_version = 2');
     }
+    if ($version < 3) {
+        $db->exec('ALTER TABLE offers ADD COLUMN updated_at TEXT');
+        $db->exec('ALTER TABLE offers ADD COLUMN deleted_at TEXT');
+    }
+    $db->exec('PRAGMA user_version = 3');
     $db->exec('COMMIT');
 }
 
@@ -125,7 +129,7 @@ function offer(int $id): ?array
     $row = query(
         'SELECT o.*, u.name AS author, c.name AS category
          FROM offers o JOIN users u ON u.id = o.user_id JOIN categories c ON c.id = o.category_id
-         WHERE o.id = ?',
+         WHERE o.id = ? AND o.deleted_at IS NULL',
         [$id]
     )->fetch();
     if (!$row) {

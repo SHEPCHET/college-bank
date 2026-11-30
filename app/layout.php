@@ -133,7 +133,10 @@ function error_text(array $errors, string $name): void
         <article class="card">
           <p class="category"><?= h($card['category']) ?> · <?= h(status_label($card['status'])) ?></p>
           <h3><a href="<?= h(url('offer', ['id' => $card['id']])) ?>"><?= h($card['title']) ?></a></h3>
-          <a href="<?= h(url('edit', ['id' => $card['id']])) ?>">Редактировать</a>
+          <div class="actions">
+            <a href="<?= h(url('edit', ['id' => $card['id']])) ?>">Редактировать</a>
+            <a href="<?= h(url('delete', ['id' => $card['id']])) ?>">Удалить</a>
+          </div>
         </article>
       <?php endfor; ?>
     </div>
@@ -236,6 +239,19 @@ function error_text(array $errors, string $name): void
       </form>
     </div>
 
+  <?php elseif ($page === 'delete'): ?>
+    <div class="narrow">
+      <h1><?= h($title) ?></h1>
+      <form class="card fields" method="post" action="<?= h(url('delete', ['id' => $id])) ?>">
+        <?= csrf_field() ?>
+        <p>Удалить предложение «<?= h($foundOffer['title']) ?>»?</p>
+        <div class="actions">
+          <button type="submit">Удалить предложение</button>
+          <a class="button secondary" href="<?= h(url('account')) ?>">Отмена</a>
+        </div>
+      </form>
+    </div>
+
   <?php elseif ($page === 'offer'): ?>
     <div class="narrow">
       <a href="/">← Каталог</a>
@@ -245,7 +261,10 @@ function error_text(array $errors, string $name): void
         <p class="muted">Автор · <?= h($foundOffer['author']) ?></p>
         <p class="preserve-lines"><?= h($foundOffer['description']) ?></p>
         <?php if ($isOwner): ?>
-          <a class="button secondary" href="<?= h(url('edit', ['id' => $id])) ?>">Редактировать</a>
+          <div class="actions">
+            <a class="button secondary" href="<?= h(url('edit', ['id' => $id])) ?>">Редактировать</a>
+            <a class="button secondary" href="<?= h(url('delete', ['id' => $id])) ?>">Удалить</a>
+          </div>
         <?php endif; ?>
       </article>
       <?php if ($currentUser === null): ?>
