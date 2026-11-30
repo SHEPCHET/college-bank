@@ -1,0 +1,238 @@
+<?php
+declare(strict_types=1);
+
+function error_text(array $errors, string $name): void
+{
+    if (isset($errors[$name])) {
+        echo '<span class="error">' . h($errors[$name]) . '</span>';
+    }
+}
+?>
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><?= h($title) ?> | Колледж.Банк</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="/">Колледж<span>.</span>Банк</a>
+    <nav aria-label="Основная навигация">
+      <a href="/">Каталог</a>
+      <?php if ($currentUser): ?>
+        <a href="<?= h(url('account')) ?>">Личный кабинет</a>
+        <form class="inline" method="post" action="<?= h(url('logout')) ?>">
+          <?= csrf_field() ?>
+          <button type="submit" class="text-button">Выйти</button>
+        </form>
+      <?php else: ?>
+        <a href="<?= h(url('login')) ?>">Войти</a>
+        <a class="button secondary" href="<?= h(url('register')) ?>">Регистрация</a>
+      <?php endif; ?>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <?php if ($notice !== ''): ?><p class="notice" role="status"><?= h($notice) ?></p><?php endif; ?>
+  <?php if ($page === 'catalog'): ?>
+    <div class="intro">
+      <h1><?= h($title) ?></h1>
+      <p>Найдите студента, который поможет с предметом, или поделитесь тем, что знаете сами.</p>
+      <?php if ($currentUser): ?><a class="button" href="<?= h(url('edit')) ?>">Создать предложение</a><?php endif; ?>
+    </div>
+    <form class="filters" method="get" action="/">
+      <input type="hidden" name="page" value="catalog">
+      <label>Поиск
+        <input type="search" name="q" value="<?= h($keyword) ?>" maxlength="100" placeholder="Например, математика">
+      </label>
+      <label>Категория
+        <select name="category">
+          <option value="0">Все категории</option>
+          <?php for ($i = 0; $i < count($categories); $i++): $item = $categories[$i]; ?>
+            <option value="<?= h($item['id']) ?>" <?php if ($category === (int) $item['id']) { echo 'selected'; } ?>><?= h($item['name']) ?></option>
+          <?php endfor; ?>
+        </select>
+      </label>
+      <button type="submit">Найти</button>
+      <?php if ($keyword !== '' or $category > 0): ?><a class="button secondary" href="/">Сбросить</a><?php endif; ?>
+    </form>
+    <h2>Предложения (<?= count($cards) ?>)</h2>
+    <div class="grid">
+      <?php for ($i = 0; $i < count($cards); $i++): $card = $cards[$i]; ?>
+        <article class="card">
+          <p class="category"><?= h($card['category']) ?></p>
+          <h3><a href="<?= h(url('offer', ['id' => $card['id']])) ?>"><?= h($card['title']) ?></a></h3>
+          <p><?= h(mb_strimwidth($card['description'], 0, 170, '…')) ?></p>
+          <p class="muted">Автор · <?= h($card['author']) ?></p>
+        </article>
+      <?php endfor; ?>
+    </div>
+    <?php if (!$cards): ?><p class="empty"><?php if ($keyword !== '' or $category > 0) { echo 'По этому запросу ничего не найдено.'; } else { echo 'Предложений пока нет.'; } ?></p><?php endif; ?>
+
+  <?php elseif ($page === 'login' or $page === 'register'): ?>
+    <?php
+    $autocomplete = 'current-password';
+    $submit = 'Войти';
+    if ($page === 'register') {
+        $autocomplete = 'new-password';
+        $submit = 'Зарегистрироваться';
+    }
+    ?>
+    <div class="narrow">
+      <h1><?= h($title) ?></h1>
+      <form class="card fields" method="post" action="<?= h(url($page)) ?>">
+        <?= csrf_field() ?>
+        <?php if ($page === 'register'): ?>
+          <label>Имя
+            <input name="name" value="<?= h(field($form, 'name')) ?>" autocomplete="name" maxlength="80" required>
+            <?php error_text($errors, 'name'); ?>
+          </label>
+        <?php endif; ?>
+        <label>Электронная почта
+          <input type="email" name="email" value="<?= h(field($form, 'email')) ?>" autocomplete="email" maxlength="254" required>
+          <?php error_text($errors, 'email'); ?>
+        </label>
+        <label>Пароль
+          <input type="password" name="password" autocomplete="<?= h($autocomplete) ?>" required>
+          <?php error_text($errors, 'password'); ?>
+        </label>
+        <button type="submit"><?= h($submit) ?></button>
+      </form>
+    </div>
+
+  <?php elseif ($page === 'account'): ?>
+    <h1>Личный кабинет</h1>
+    <section class="card profile">
+      <h2><?= h($user['name']) ?></h2>
+      <p><?= h($user['email']) ?></p>
+    </section>
+    <div class="section-title">
+      <h2>Мои предложения</h2>
+      <a class="button" href="<?= h(url('edit')) ?>">Создать предложение</a>
+    </div>
+    <?php if (!$ownOffers): ?><p class="empty">Вы пока ничего не опубликовали.</p><?php endif; ?>
+    <div class="grid">
+      <?php for ($i = 0; $i < count($ownOffers); $i++): $card = $ownOffers[$i]; ?>
+        <article class="card">
+          <p class="category"><?= h($card['category']) ?> · <?= h(status_label($card['status'])) ?></p>
+          <h3><a href="<?= h(url('offer', ['id' => $card['id']])) ?>"><?= h($card['title']) ?></a></h3>
+          <a href="<?= h(url('edit', ['id' => $card['id']])) ?>">Редактировать</a>
+        </article>
+      <?php endfor; ?>
+    </div>
+    <div class="account-grid">
+      <section>
+        <h2>Входящие заявки</h2>
+        <?php if (!$incoming): ?><p class="empty">Входящих заявок пока нет.</p><?php endif; ?>
+        <?php for ($i = 0; $i < count($incoming); $i++): $item = $incoming[$i]; ?>
+          <article class="card request">
+            <p class="category"><?= h(status_label($item['status'])) ?></p>
+            <h3><?= h($item['title']) ?></h3>
+            <p class="muted">Отправитель · <?= h($item['sender']) ?></p>
+            <p class="preserve-lines"><?= h($item['message']) ?></p>
+            <?php if ($item['status'] === 'pending'): ?>
+              <form class="actions" method="post" action="<?= h(url('response', ['id' => $item['id']])) ?>">
+                <?= csrf_field() ?>
+                <button type="submit" name="status" value="accepted">Принять</button>
+                <button type="submit" class="secondary" name="status" value="declined">Отклонить</button>
+              </form>
+            <?php endif; ?>
+          </article>
+        <?php endfor; ?>
+      </section>
+      <section>
+        <h2>Мои заявки</h2>
+        <?php if (!$outgoing): ?><p class="empty">Вы пока не отправляли заявок.</p><?php endif; ?>
+        <?php for ($i = 0; $i < count($outgoing); $i++): $item = $outgoing[$i]; ?>
+          <article class="card request">
+            <p class="category"><?= h(status_label($item['status'])) ?></p>
+            <h3><?= h($item['title']) ?></h3>
+            <p class="preserve-lines"><?= h($item['message']) ?></p>
+          </article>
+        <?php endfor; ?>
+      </section>
+    </div>
+
+  <?php elseif ($page === 'edit'): ?>
+    <?php
+    $editUrl = url('edit');
+    $submit = 'Опубликовать';
+    if ($foundOffer !== null) {
+        $editUrl = url('edit', ['id' => $id]);
+        $submit = 'Сохранить';
+    }
+    ?>
+    <div class="narrow">
+      <a href="<?= h(url('account')) ?>">← Личный кабинет</a>
+      <h1><?= h($title) ?></h1>
+      <form class="card fields" method="post" action="<?= h($editUrl) ?>">
+        <?= csrf_field() ?>
+        <label>Название
+          <input name="title" value="<?= h(field($form, 'title')) ?>" maxlength="100" required>
+          <?php error_text($errors, 'title'); ?>
+        </label>
+        <label>Категория
+          <select name="category_id" required>
+            <option value="">Выберите категорию</option>
+            <?php for ($i = 0; $i < count($categories); $i++): $item = $categories[$i]; ?>
+              <option value="<?= h($item['id']) ?>" <?php if (isset($form['category_id']) and (int) $form['category_id'] === (int) $item['id']) { echo 'selected'; } ?>><?= h($item['name']) ?></option>
+            <?php endfor; ?>
+          </select>
+          <?php error_text($errors, 'category_id'); ?>
+        </label>
+        <label>Описание
+          <textarea name="description" rows="5" maxlength="1500" required><?= h(field($form, 'description')) ?></textarea>
+          <?php error_text($errors, 'description'); ?>
+        </label>
+        <?php if ($foundOffer): ?>
+          <label>Статус
+            <select name="status">
+              <option value="active" <?php if ($form['status'] === 'active') { echo 'selected'; } ?>>Активно</option>
+              <option value="closed" <?php if ($form['status'] === 'closed') { echo 'selected'; } ?>>Закрыто</option>
+            </select>
+            <?php error_text($errors, 'status'); ?>
+          </label>
+        <?php endif; ?>
+        <button type="submit"><?= h($submit) ?></button>
+      </form>
+    </div>
+
+  <?php elseif ($page === 'offer'): ?>
+    <div class="narrow">
+      <a href="/">← Каталог</a>
+      <article class="card detail">
+        <p class="category"><?= h($foundOffer['category']) ?></p>
+        <h1><?= h($foundOffer['title']) ?></h1>
+        <p class="muted">Автор · <?= h($foundOffer['author']) ?></p>
+        <p class="preserve-lines"><?= h($foundOffer['description']) ?></p>
+        <?php if ($isOwner): ?>
+          <a class="button secondary" href="<?= h(url('edit', ['id' => $id])) ?>">Редактировать</a>
+        <?php endif; ?>
+      </article>
+      <?php if ($currentUser === null): ?>
+        <p class="empty"><a href="<?= h(url('login')) ?>">Войдите</a>, чтобы отправить заявку.</p>
+      <?php elseif (!$isOwner and $myRequest): ?>
+        <p class="notice">Статус вашей заявки · <?= h(status_label($myRequest['status'])) ?></p>
+      <?php elseif (!$isOwner): ?>
+        <form class="card fields" method="post" action="<?= h(url('offer', ['id' => $id])) ?>">
+          <?= csrf_field() ?>
+          <label>Сообщение автору
+            <textarea name="message" rows="3" maxlength="500" required><?= h(field($form, 'message')) ?></textarea>
+            <?php error_text($errors, 'message'); ?>
+          </label>
+          <button type="submit">Отправить заявку</button>
+        </form>
+      <?php endif; ?>
+    </div>
+
+  <?php else: ?>
+    <h1><?= h($title) ?></h1>
+    <p><?= h($message) ?></p>
+    <a href="/">Вернуться в каталог</a>
+  <?php endif; ?>
+</main>
+</body>
+</html>
