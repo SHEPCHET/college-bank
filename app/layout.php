@@ -45,7 +45,7 @@ function error_text(array $errors, string $name): void
     </div>
     <form class="filters" method="get" action="/">
       <input type="hidden" name="page" value="catalog">
-      <label>Поиск
+      <label class="filter-search">Поиск
         <input type="search" name="q" value="<?= h($keyword) ?>" maxlength="100" placeholder="Например, математика">
       </label>
       <label>Категория
@@ -56,21 +56,44 @@ function error_text(array $errors, string $name): void
           <?php endfor; ?>
         </select>
       </label>
-      <button type="submit">Найти</button>
-      <?php if ($keyword !== '' or $category > 0): ?><a class="button secondary" href="/">Сбросить</a><?php endif; ?>
+      <label>Тип
+        <select name="type">
+          <option value="">Все типы</option>
+          <?php $typeKeys = array_keys($types); ?>
+          <?php for ($i = 0; $i < count($typeKeys); $i++): $key = $typeKeys[$i]; ?>
+            <option value="<?= h($key) ?>" <?php if ($type === $key) { echo 'selected'; } ?>><?= h($types[$key]) ?></option>
+          <?php endfor; ?>
+        </select>
+      </label>
+      <label>Сортировка
+        <select name="sort">
+          <option value="created_at" <?php if ($sort === 'created_at') { echo 'selected'; } ?>>По дате</option>
+          <option value="title" <?php if ($sort === 'title') { echo 'selected'; } ?>>По названию</option>
+        </select>
+      </label>
+      <label>Порядок
+        <select name="dir">
+          <option value="asc" <?php if ($direction === 'ASC') { echo 'selected'; } ?>>По возрастанию</option>
+          <option value="desc" <?php if ($direction === 'DESC') { echo 'selected'; } ?>>По убыванию</option>
+        </select>
+      </label>
+      <div class="actions filter-actions">
+        <button type="submit">Найти</button>
+        <a class="button secondary" href="/">Сбросить</a>
+      </div>
     </form>
     <h2>Предложения (<?= count($cards) ?>)</h2>
     <div class="grid">
       <?php for ($i = 0; $i < count($cards); $i++): $card = $cards[$i]; ?>
         <article class="card">
-          <p class="category"><?= h($card['category']) ?></p>
+          <p class="category"><?= h($card['category']) ?> · <?= h($types[$card['type']]) ?></p>
           <h3><a href="<?= h(url('offer', ['id' => $card['id']])) ?>"><?= h($card['title']) ?></a></h3>
           <p><?= h(mb_strimwidth($card['description'], 0, 170, '…')) ?></p>
-          <p class="muted">Автор · <?= h($card['author']) ?></p>
+          <p class="muted">Автор · <?= h($card['author']) ?> · <time><?= h(substr($card['created_at'], 0, 10)) ?></time></p>
         </article>
       <?php endfor; ?>
     </div>
-    <?php if (!$cards): ?><p class="empty"><?php if ($keyword !== '' or $category > 0) { echo 'По этому запросу ничего не найдено.'; } else { echo 'Предложений пока нет.'; } ?></p><?php endif; ?>
+    <?php if (!$cards): ?><p class="empty"><?php if ($keyword !== '' or $category > 0 or $type !== '') { echo 'По этому запросу ничего не найдено.'; } else { echo 'Предложений пока нет.'; } ?></p><?php endif; ?>
 
   <?php elseif ($page === 'login' or $page === 'register'): ?>
     <?php
@@ -222,6 +245,15 @@ function error_text(array $errors, string $name): void
           </select>
           <?php error_text($errors, 'category_id'); ?>
         </label>
+        <label>Тип
+          <select name="type" required>
+            <?php $typeKeys = array_keys($types); ?>
+            <?php for ($i = 0; $i < count($typeKeys); $i++): $key = $typeKeys[$i]; ?>
+              <option value="<?= h($key) ?>" <?php if ($form['type'] === $key) { echo 'selected'; } ?>><?= h($types[$key]) ?></option>
+            <?php endfor; ?>
+          </select>
+          <?php error_text($errors, 'type'); ?>
+        </label>
         <label>Описание
           <textarea name="description" rows="5" maxlength="1500" required><?= h(field($form, 'description')) ?></textarea>
           <?php error_text($errors, 'description'); ?>
@@ -256,7 +288,7 @@ function error_text(array $errors, string $name): void
     <div class="narrow">
       <a href="/">← Каталог</a>
       <article class="card detail">
-        <p class="category"><?= h($foundOffer['category']) ?></p>
+        <p class="category"><?= h($foundOffer['category']) ?> · <?= h($types[$foundOffer['type']]) ?></p>
         <h1><?= h($foundOffer['title']) ?></h1>
         <p class="muted">Автор · <?= h($foundOffer['author']) ?></p>
         <p class="preserve-lines"><?= h($foundOffer['description']) ?></p>

@@ -40,7 +40,7 @@ if ($db instanceof Pdo\Sqlite) {
     $db->sqliteCreateFunction('lower_ru', 'lower_text', 1);
 }
 $version = (int) $db->query('PRAGMA user_version')->fetchColumn();
-if ($version < 3) {
+if ($version < 4) {
     $db->exec('BEGIN IMMEDIATE');
     $version = (int) $db->query('PRAGMA user_version')->fetchColumn();
     if ($version === 0) {
@@ -54,7 +54,11 @@ if ($version < 3) {
         $db->exec('ALTER TABLE offers ADD COLUMN updated_at TEXT');
         $db->exec('ALTER TABLE offers ADD COLUMN deleted_at TEXT');
     }
-    $db->exec('PRAGMA user_version = 3');
+    if ($version < 4) {
+        $db->exec("ALTER TABLE offers ADD COLUMN type TEXT NOT NULL DEFAULT 'help'
+                   CHECK (type IN ('help', 'skill', 'request'))");
+    }
+    $db->exec('PRAGMA user_version = 4');
     $db->exec('COMMIT');
 }
 
