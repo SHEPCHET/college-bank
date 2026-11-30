@@ -101,6 +101,35 @@ if ($page === 'register') {
          WHERE o.user_id = ? ORDER BY r.id DESC', [$user['id']]
     )->fetchAll();
     $title = 'Личный кабинет';
+} else if ($page === 'profile') {
+    $user = require_user($currentUser);
+    $title = 'Редактирование профиля';
+    $form = $user;
+
+    if ($isPost) {
+        $form['name'] = field($_POST, 'name');
+        $form['bio'] = field($_POST, 'bio');
+        $form['skills'] = field($_POST, 'skills');
+
+        if (mb_strlen($form['name']) < 2 or mb_strlen($form['name']) > 80) {
+            $errors['name'] = 'Введите имя длиной от 2 до 80 символов.';
+        }
+        if (mb_strlen($form['bio']) > 500) {
+            $errors['bio'] = 'Текст о себе должен быть не длиннее 500 символов.';
+        }
+        if (mb_strlen($form['skills']) > 250) {
+            $errors['skills'] = 'Список навыков должен быть не длиннее 250 символов.';
+        }
+
+        if (!$errors) {
+            query(
+                'UPDATE users SET name = ?, bio = ?, skills = ? WHERE id = ?',
+                [$form['name'], $form['bio'], $form['skills'], $user['id']]
+            );
+            flash('Профиль сохранён.');
+            redirect('account');
+        }
+    }
 } else if ($page === 'edit') {
     $user = require_user($currentUser);
     if ($id > 0) {
