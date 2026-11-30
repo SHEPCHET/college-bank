@@ -28,7 +28,8 @@ nav a:hover, .text-button:hover { text-decoration: underline; }
 main { padding-block: 35px 48px; }
 .intro { padding: clamp(20px, 4vw, 38px); margin-bottom: 20px; border-radius: 14px; background: #e0efe8; }
 .intro p { max-width: 46rem; margin-bottom: 1rem; }
-.filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(9rem, 15rem) auto auto; align-items: end; gap: .8rem; margin-bottom: 1.45rem; }
+.filters { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)); align-items: end; gap: .8rem; margin-bottom: 1.45rem; }
+.filter-actions { grid-column: 1 / -1; }
 label { display: grid; gap: .32rem; font-weight: 600; }
 input, textarea, select {
     width: 100%; padding: .62rem .75rem; border: 1px solid #a6bcb5; border-radius: 7px;
@@ -67,7 +68,7 @@ textarea { resize: vertical; }
 @media (max-width: 620px) {
     .wrap { width: calc(100% - 28px); }
     .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .filters label { grid-column: span 2; }
+    .filter-search { grid-column: 1 / -1; }
     .account-grid { grid-template-columns: 1fr; }
     nav { gap: .6rem; }
 }

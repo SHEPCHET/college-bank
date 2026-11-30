@@ -11,6 +11,7 @@ $id = (int) field($_GET, 'id');
 $errors = [];
 $form = [];
 $foundOffer = null;
+$types = ['help' => 'Помощь', 'skill' => 'Обмен навыками', 'request' => 'Запрос'];
 $isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
 
 if ($isPost and !hash_equals($_SESSION['csrf'], field($_POST, 'csrf'))) {
@@ -142,7 +143,7 @@ if ($page === 'register') {
         }
     }
     $categories = query('SELECT id, name FROM categories ORDER BY name')->fetchAll();
-    $form = ['status' => 'active'];
+    $form = ['status' => 'active', 'type' => 'help'];
     if ($foundOffer !== null) {
         $form = $foundOffer;
     }
@@ -152,6 +153,7 @@ if ($page === 'register') {
             'description' => field($_POST, 'description'),
             'category_id' => (int) field($_POST, 'category_id'),
             'status' => 'active',
+            'type' => field($_POST, 'type'),
         ];
         if ($foundOffer !== null) {
             $form['status'] = field($_POST, 'status');
@@ -165,21 +167,27 @@ if ($page === 'register') {
         if (!in_array($form['category_id'], array_column($categories, 'id'), true)) {
             $errors['category_id'] = 'Выберите категорию.';
         }
+        if (!isset($types[$form['type']])) {
+            $errors['type'] = 'Выберите тип предложения.';
+        }
         if (!in_array($form['status'], ['active', 'closed'], true)) {
             $errors['status'] = 'Выберите статус предложения.';
         }
 
         if (!$errors) {
             if ($foundOffer === null) {
-                query('INSERT INTO offers (category_id, title, description, status, user_id) VALUES (?, ?, ?, ?, ?)',
-                    [$form['category_id'], $form['title'], $form['description'], $form['status'], $user['id']]);
+                query('INSERT INTO offers (category_id, title, description, status, type, user_id)
+                       VALUES (?, ?, ?, ?, ?, ?)',
+                    [$form['category_id'], $form['title'], $form['description'], $form['status'],
+                     $form['type'], $user['id']]);
                 $id = (int) $db->lastInsertId();
                 flash('Предложение опубликовано.');
             } else {
                 $change = query('UPDATE offers SET category_id = ?, title = ?, description = ?, status = ?,
-                    updated_at = CURRENT_TIMESTAMP
+                    type = ?, updated_at = CURRENT_TIMESTAMP
                  WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
-                    [$form['category_id'], $form['title'], $form['description'], $form['status'], $id, $user['id']]);
+                    [$form['category_id'], $form['title'], $form['description'], $form['status'],
+                     $form['type'], $id, $user['id']]);
                 if ($change->rowCount() === 0) {
                     show_error(404, 'Предложение не найдено.');
                 }
@@ -276,23 +284,48 @@ if ($page === 'register') {
 } else if ($page === 'catalog') {
     $categories = query('SELECT id, name FROM categories ORDER BY name')->fetchAll();
     $category = (int) field($_GET, 'category');
+    if (!in_array($category, array_column($categories, 'id'), true)) {
+        $category = 0;
+    }
+    $type = field($_GET, 'type');
+    if (!isset($types[$type])) {
+        $type = '';
+    }
+
     $keyword = mb_substr(field($_GET, 'q'), 0, 100);
+    $sort = field($_GET, 'sort');
+    $allowedSort = ['created_at' => 'o.created_at', 'title' => 'lower_ru(o.title)'];
+    if (!isset($allowedSort[$sort])) {
+        $sort = 'created_at';
+    }
+    $column = $allowedSort[$sort];
+    $direction = 'DESC';
+    if (field($_GET, 'dir') === 'asc') {
+        $direction = 'ASC';
+    }
+
     $conditions = ["o.status = 'active'", 'o.deleted_at IS NULL'];
     $values = [];
     if ($category > 0) {
         $conditions[] = 'o.category_id = ?';
         $values[] = $category;
     }
+    if ($type !== '') {
+        $conditions[] = 'o.type = ?';
+        $values[] = $type;
+    }
     if ($keyword !== '') {
-        $conditions[] = '(instr(lower_ru(o.title), ?) > 0 OR instr(lower_ru(o.description), ?) > 0)';
-        $values[] = mb_strtolower($keyword);
-        $values[] = mb_strtolower($keyword);
+        $pattern = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], lower_text($keyword));
+        $pattern = '%' . $pattern . '%';
+        $conditions[] = "(lower_ru(o.title) LIKE ? ESCAPE '!' OR lower_ru(o.description) LIKE ? ESCAPE '!')";
+        $values[] = $pattern;
+        $values[] = $pattern;
     }
     $where = implode(' AND ', $conditions);
     $cards = query(
         "SELECT o.*, c.name AS category, u.name AS author FROM offers o
          JOIN categories c ON c.id = o.category_id JOIN users u ON u.id = o.user_id
-         WHERE $where ORDER BY o.id DESC", $values
+         WHERE $where ORDER BY $column $direction, o.id $direction", $values
     )->fetchAll();
     $title = 'Каталог предложений';
 } else {
